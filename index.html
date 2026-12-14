@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Flip</title>
+<meta name="claude:search" content="Flip est un jeu de réflexion sur une grille de cases bleues, avec un tutoriel, 250 niveaux de plus en plus difficiles, des indices et un bouton meilleur coup. Toucher une case inverse sa couleur et celle de ses quatre voisines ; le but est d’avoir toutes les cases de la même couleur. Ressemble à Lights Out. Turquoise clair et bleu canard foncé.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eaf7f7; --ink:#073a44; --muted:#4b7a82;
+  --light:#8fe3dc; --dark:#054650; --edge:rgba(5,70,80,.25);
+  --btn:#054650; --btnink:#eaf7f7; --card:#d3efee;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#031a1f;--ink:#dff5f3;--muted:#8cc0c4;--edge:rgba(143,227,220,.35);--btn:#8fe3dc;--btnink:#031a1f;--card:#0a2e35}
+}
+:root[data-theme="dark"]{--bg:#031a1f;--ink:#dff5f3;--muted:#8cc0c4;--edge:rgba(143,227,220,.35);--btn:#8fe3dc;--btnink:#031a1f;--card:#0a2e35}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px}
+.top{display:flex;align-items:center;justify-content:space-between;width:min(92vw,420px)}
+h1{margin:0;font-size:2.6rem;letter-spacing:.04em;font-weight:800}
+.info{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;color:var(--muted)}
+.info b{color:var(--ink);font-size:1.2rem}
+#grid{display:grid;gap:8px;width:min(92vw,420px);aspect-ratio:1}
+.cell{border:0;border-radius:22%;background:var(--dark);box-shadow:0 0 0 2px var(--edge);cursor:pointer;padding:0;transition:transform .12s}
+.cell.on{background:var(--light)}
+.cell:active{transform:scale(.92)}
+.cell:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.cell.hl{outline:4px solid #ffb347;outline-offset:2px;animation:p 1s ease-in-out infinite}
+@keyframes p{50%{outline-offset:5px}}
+.cell{will-change:transform}
+.cell{position:relative}
+.cell.jump{z-index:2;animation:hop .9s both,flip .9s both;animation-delay:var(--d,0s)}
+.cell.sweep{background:var(--from);overflow:hidden}
+.cell.sweep::before{content:"";position:absolute;background:var(--to);animation-duration:.75s;animation-timing-function:cubic-bezier(.45,.05,.3,1);animation-fill-mode:both;animation-delay:var(--d,0s)}
+.cell.sweep.u::before{left:-25%;width:150%;top:-200%;height:200%;border-radius:0 0 50% 50%/0 0 30% 30%;animation-name:swu}
+.cell.sweep.d::before{left:-25%;width:150%;top:100%;height:200%;border-radius:50% 50% 0 0/30% 30% 0 0;animation-name:swd}
+.cell.sweep.l::before{top:-25%;height:150%;left:-200%;width:200%;border-radius:0 30% 30% 0/0 50% 50% 0;animation-name:swl}
+.cell.sweep.r::before{top:-25%;height:150%;left:100%;width:200%;border-radius:30% 0 0 30%/50% 0 0 50%;animation-name:swr}
+@keyframes swu{to{transform:translateY(80%)}}
+@keyframes swd{to{transform:translateY(-80%)}}
+@keyframes swl{to{transform:translateX(80%)}}
+@keyframes swr{to{transform:translateX(-80%)}}
+@keyframes hop{
+0%{translate:0 0;animation-timing-function:cubic-bezier(.15,.75,.35,1)}
+45%{translate:0 -45%;animation-timing-function:cubic-bezier(.55,0,.9,.5)}
+80%{translate:0 0;animation-timing-function:ease-out}
+90%{translate:0 -6%;animation-timing-function:ease-in}
+100%{translate:0 0}
+}
+@keyframes flip{
+0%{transform:perspective(400px) rotateX(0);background-color:var(--from);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+37%{background-color:var(--from)}
+43%{background-color:var(--to)}
+80%{transform:perspective(400px) rotateX(180deg);background-color:var(--to)}
+100%{transform:perspective(400px) rotateX(180deg);background-color:var(--to)}
+}
+.msg{min-height:3em;font-weight:700;font-size:1.05rem;text-align:center;width:min(92vw,420px)}
+.msg.tuto{background:var(--card);border:3px solid #ffb347;border-radius:14px;padding:14px 16px;font-size:1.3rem;line-height:1.35}
+.tip{display:none;width:min(92vw,420px);background:var(--card);border-left:5px solid var(--light);border-radius:10px;padding:10px 14px;font-size:.98rem;line-height:1.4}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button.b{background:var(--btn);color:var(--btnink);border:0;border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
+button.b.alt{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+button.b:disabled{opacity:.35;cursor:default}
+#next{display:none}
+#next.rise{font-size:1.5rem;padding:16px 38px;animation:rise .7s cubic-bezier(.2,.8,.3,1) both}
+@keyframes rise{from{transform:translateY(80px) scale(.5);opacity:0}to{transform:none;opacity:1}}
+#grid{transition:width .8s cubic-bezier(.4,0,.2,1)}
+body.won #grid{width:min(44vw,180px)}
+.top,.info{overflow:hidden;transition:max-height .6s,opacity .5s}
+.top{max-height:80px}.info{max-height:70px}
+body.won .top,body.won .info{max-height:0;opacity:0}
+.ov{display:none;position:fixed;inset:0;background:rgba(3,26,31,.75);align-items:center;justify-content:center;padding:16px;z-index:10}
+.ov .box{background:var(--bg);border-radius:18px;padding:18px;width:min(92vw,420px);max-height:80vh;overflow:auto;text-align:center}
+#skgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+.sw{aspect-ratio:1;border-radius:12px;border:3px solid transparent;padding:0;cursor:pointer;background:linear-gradient(135deg,var(--a) 50%,var(--c) 50%);font-size:1.2rem}
+.sw.lock{background:var(--card);cursor:default}
+.sw.cur{border-color:#ffb347}
+.sw.big{width:90px;height:90px;margin:8px auto;display:block;cursor:default}
+.tag{font-weight:700;color:var(--muted);margin:10px 0 4px}
+#skname{min-height:1.5em;font-weight:700}
+.sw.leg{background:conic-gradient(#ff6b6b,#ffd86b,#9ee6a8,#6bc7ff,#c7a6ff,#ff6b6b)}
+.srow{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--edge);text-align:left}
+#picker{display:none;position:fixed;inset:0;background:rgba(3,26,31,.75);align-items:center;justify-content:center;padding:16px}
+#picker .box{background:var(--bg);border-radius:18px;padding:18px;width:min(92vw,420px);max-height:80vh;overflow:auto}
+#lv{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0}
+#lv button{aspect-ratio:1;border-radius:10px;border:0;font:inherit;font-weight:700;background:var(--dark);color:#eaf7f7;cursor:pointer}
+#lv button.cur{outline:3px solid #ffb347}
+#lv button:disabled{opacity:.3;cursor:default}
+@media (prefers-reduced-motion:reduce){.cell{transition:none}.cell.hl{animation:none}.cell.jump{animation:none}#grid,.top,.info{transition:none}#next.rise{animation:none}}
+</style>
+</head>
+<body>
+<div class="top"><h1>Flip</h1><div class="row"><button class="b alt" id="skbtn">Skins</button><button class="b alt" id="lvbtn">Niveau 1</button></div></div>
+<div class="info"><span>Coups : <b id="moves">0</b></span><span id="timebox">Temps : <b id="time">0.0</b> s / <span id="tlim">10</span> s</span><span id="recbox">Record : <b id="rec">—</b></span><span id="rushbox" style="display:none">⏳ <b id="rtime">60</b> s · Score : <b id="rscore">0</b></span></div>
+<div id="grid" role="grid" aria-label="Grille de jeu"></div>
+<div class="msg" id="msg"></div>
+<div class="tip" id="tip"></div>
+<div class="row"><button class="b" id="next">Niveau suivant</button></div>
+<div class="row">
+  <button class="b" id="hint">Indice</button>
+  <button class="b" id="bestbtn">Meilleur coup</button>
+  <button class="b alt" id="reset">Recommencer</button>
+</div>
+<div class="row"><button class="b alt" id="dailybtn">📅 Défi du jour</button><button class="b alt" id="rushbtn">⏱️ Contre la montre</button><button class="b alt" id="statsbtn">📊 Stats</button><button class="b alt" id="tutobtn">Revoir le tuto</button></div>
+<div id="skins" class="ov"><div class="box"><b>Tes skins</b> <span id="skcount"></span><div id="skgrid"></div><div id="skname"></div><button class="b alt" id="skclose">Fermer</button></div></div>
+<div id="stats" class="ov"><div class="box" id="stbox"></div></div>
+<div id="rushend" class="ov"><div class="box" id="rebox"></div></div>
+<div id="rules" class="ov"><div class="box"><div id="rtitle" style="font-size:1.5rem;font-weight:800;margin-bottom:10px"></div><p id="rtext" style="font-size:1.15rem;line-height:1.45"></p><div id="rdots" style="color:var(--muted);margin-bottom:12px"></div><button class="b" id="rnext">Suivant</button></div></div>
+<div id="reward" class="ov"><div class="box" id="rwbox"></div></div>
+<div id="picker"><div class="box"><b>Choisis un niveau</b><div id="lv"></div><button class="b alt" id="close">Fermer</button></div></div>
+<script>
+(function(){
+  var LEVELS=[];
+  [[3,10,1,5],[4,20,2,9],[5,25,3,12],[6,25,4,15],[7,20,5,18],[8,45,6,22],[9,55,8,28],[10,50,10,32]].forEach(function(g){
+    for(var i=0;i<g[1];i++){LEVELS.push({n:g[0],k:Math.round(g[2]+(g[3]-g[2])*i/(g[1]-1))});}
+  });
+  var TIPS=[
+    "Toucher deux fois la même case l’annule. Dans une solution, chaque case est touchée une fois ou jamais.",
+    "L’ordre de tes coups n’a aucune importance : seul compte l’ensemble des cases touchées.",
+    "Tout clair ou tout foncé : les deux couleurs font gagner. Vise celle qui demande le moins de coups.",
+    "Méthode du haut vers le bas : si une case de la rangée du dessus est mal colorée, touche la case juste en dessous. Elle la corrige sans défaire les rangées déjà bonnes.",
+    "Un coin n’est changé que par 3 cases (lui-même et ses 2 voisins). C’est la zone la plus facile à analyser.",
+    "Repère les motifs : une forme en L de 3 cases se règle souvent en touchant la case du coude.",
+    "Si tu es bloqué, ne continue pas au hasard : annule tes derniers coups avec « Recommencer » et pars d’une autre rangée."
+  ];
+  var TUTO=[
+    "Étape 1/3 : touche la case du milieu (celle entourée d’orange).",
+    "Étape 2/3 : la case touchée et ses 4 voisines (haut, bas, gauche, droite) ont changé de couleur. Retouche le milieu pour annuler.",
+    "Étape 3/3 : le but est d’avoir toutes les cases de la même couleur. Ici, une seule case règle tout. Trouve-la !"
+  ];
+  var jumpSet=null,jumpOrigin=-1,n=3,state=[],start=[],moves=0,won=false,lvl=0,mode="game",tstep=0,tipI=0,unlocked=0,idealMoves=0;
+  var $=function(id){return document.getElementById(id);};
+  var grid=$("grid"),msg=$("msg"),tip=$("tip"),next=$("next");
+
+  var SKINS=[["Canard","#8fe3dc","#054650"],["Corail","#ffb5a0","#6b1f3a"],["Citron","#f4f08a","#1f4d2b"],["Lavande","#d4c4ff","#2b1f5c"],["Menthe","#b8f2c9","#0f3d3e"],["Pêche","#ffd2a8","#6d1a2a"],["Ciel","#bfe3ff","#0d2b5c"],["Rose","#ffc2dd","#4a2222"],["Or","#ffd86b","#4a3210"],["Glace","#e6f1f5","#2f3e4a"],["Lime","#d6ff7a","#3b1a5e"],["Saumon","#ffb4a2","#0b4a6f"],["Sable","#efe0b8","#4a5224"],["Aurore","#ffc4e1","#1f3b73"],["Néon","#7dffd8","#2a0f4a"],["Cerise","#fff0dc","#a31535"],["Orchidée","#e3a9ff","#26262e"],["Jade","#6fe0b0","#1d2a26"],["Soleil","#ffe27a","#7a2e12"],["Perle","#f0eaff","#2d2a7a"],["Printemps","#c8f7a6","#2e6b5a"],["Crépuscule","#ffa8a8","#35205e"],["Glacier","#cfeeff","#004f66"],["Bonbon","#ff9bd0","#7a1e8c"],["Cuivre","#ffb27a","#3b2a22"],["Minuit rose","#ffd0e8","#151a3d"],["Pistache","#d3f0a8","#3b4a1c"],["Fraise","#ffb3c1","#7b1230"],["Myrtille","#c9c3ff","#1b1b4d"],["Ambre","#ffcf70","#5a2d0a"],["Océan","#9fe6f0","#0a2a5e"],["Mauve","#e4c1f9","#3c1b52"],["Lagon","#b0f5d8","#0c4a3a"],["Brique","#ffc9b0","#7a2a1a"],["Coton","#fde2f3","#52305d"],["Électrique","#a0f0ff","#2a1a7a"],["Safran","#ffe08a","#6b3b00"],["Mousse","#c5e8a0","#26442b"],["Framboise","#ff9fc2","#5a0f3a"],["Brume","#dfe7ef","#3a4a63"],["Turquoise","#5fe8e0","#0a2f4a"],["Lilas","#d9b8ff","#34185f"],["Abricot","#ffc08a","#5d2a1c"],["Aqua","#9ef0ff","#103a4a"],["Kaki","#d9e1a0","#3d4026"],["Rubis","#ff8fa0","#4a0a1e"],["Opale","#e8f6ff","#5b4a8a"],["Citrouille","#ffb561","#42210f"],["Forêt","#9ee6a8","#0d2e1a"],["Violine","#c7a6ff","#1d0f3d"],["Fuchsia","#ff8ae2","#3a0f4d"],["Miel","#ffdf8a","#3d2b12"],["Azur","#8fd0ff","#0a2347"],["Ardoise","#cfd8e0","#1f2933"],["Cacao","#f2d3b3","#3a2018"],["Rose thé","#f7c6c0","#5b3340"],["Vert d’eau","#c4f0dc","#1c4a4a"],["Pivoine","#ff9ec7","#6a1555"],["Nuage","#f4f6fb","#2b3a67"],["Galaxie","#b99bff","#0a0a2e"],["Lave","#ffa07a","#2a0a0a"],["Menthol","#d0fff0","#07514a"]];
+  SKINS.push(["Aurore boréale","#a6f5c8","#0d3b3a",function(t){var h=150+100*Math.sin(t*.5);return["hsl("+h+",75%,70%)","hsl("+(h+40)+",60%,16%)"];}]);
+  SKINS.push(["Lave vive","#ff9a57","#3a0c08",function(t){var h=20+20*Math.sin(t*.9),l=62+8*Math.sin(t*2);return["hsl("+h+",95%,"+l+"%)","hsl("+(h-12)+",70%,13%)"];}]);
+  SKINS.push(["Arc-en-ciel","#ffb0d8","#233a8a",function(t){var h=(t*35)%360;return["hsl("+h+",85%,72%)","hsl("+((h+180)%360)+",55%,20%)"];}]);
+  var RAR=[],RARN=["Commun","Rare","Épique","Légendaire"],RARC=["transparent","#5aa9ff","#b36bff","#ffd86b"];
+  SKINS.forEach(function(s,i){RAR[i]=0;});
+  [1,3,6,9,12,14,16,19,22,24,27,30,33,36,39,42,45,48].forEach(function(i){RAR[i]=1;});
+  [4,8,11,15,18,21,26,35,44,53].forEach(function(i){RAR[i]=2;});
+  [62,63,64].forEach(function(i){RAR[i]=3;});
+  function rcol(i){return RARC[RAR[i]]==="transparent"?"inherit":RARC[RAR[i]];}
+  var hints=3,bests=3,owned=[0],cur=0,streak=0,done=0;
+  var stats={moves:0,secs:0,wins:0,rushBest:0,rushDay:"",dailyDone:0,dailyStreak:0,dailyBest:0,lastDaily:""},recs={},rush=null,legTimer=null;
+  try{unlocked=parseInt(localStorage.getItem("flip-unlocked")||"0",10)||0;}catch(e){}
+  done=unlocked;
+  try{
+    var D=JSON.parse(localStorage.getItem("flip-data")||"null");
+    if(D){done=D.done||0;hints=D.hints;bests=D.bests;owned=D.owned||[0];cur=D.cur||0;streak=D.streak||0;if(D.stats){for(var kx in D.stats)stats[kx]=D.stats[kx];}recs=D.recs||{};}
+  }catch(e){}
+  if(!(hints>=0))hints=3;if(!(bests>=0))bests=3;
+  if(done>unlocked)unlocked=Math.min(done,LEVELS.length-1);
+  function applySkin(i){
+    var s=SKINS[i],r=document.documentElement.style;
+    if(legTimer){clearInterval(legTimer);legTimer=null;}
+    r.setProperty("--light",s[1]);r.setProperty("--dark",s[2]);
+    var RM=window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    if(s[3]&&!RM){
+      var t0=Date.now();
+      legTimer=setInterval(function(){var c=s[3]((Date.now()-t0)/1000);r.setProperty("--light",c[0]);r.setProperty("--dark",c[1]);},80);
+    }
+  }
+  applySkin(cur);
+  function save(){try{localStorage.setItem("flip-unlocked",String(unlocked));localStorage.setItem("flip-data",JSON.stringify({done:done,hints:hints,bests:bests,owned:owned,cur:cur,streak:streak,stats:stats,recs:recs}));}catch(e){}}
+  function seen(){try{return localStorage.getItem("flip-tuto")==="1";}catch(e){return false;}}
+  function markSeen(){try{localStorage.setItem("flip-tuto","1");}catch(e){}}
+
+  function blank(k){return new Array(k*k).fill(false);}
+  function press(s,k,i){
+    var r=Math.floor(i/k),c=i%k;
+    [[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(function(p){
+      if(p[0]>=0&&p[0]<k&&p[1]>=0&&p[1]<k){var q=p[0]*k+p[1];s[q]=!s[q];}
+    });
+  }
+  function uniform(s){return s.every(function(v){return v===s[0];});}
+  function affected(k,i){var r=Math.floor(i/k),c=i%k,o=[];[[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(function(p){if(p[0]>=0&&p[0]<k&&p[1]>=0&&p[1]<k)o.push(p[0]*k+p[1]);});return o;}
+  function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function makeLevel(idx){
+    var L=LEVELS[idx],s,attempt=0;
+    do{
+      var r=rng(idx*7919+attempt*104729+13),cells=[];
+      s=blank(L.n);
+      for(var i=0;i<L.n*L.n;i++)cells.push(i);
+      for(var t=0;t<L.k;t++){
+        var j=t+Math.floor(r()*(cells.length-t)),tmp=cells[t];cells[t]=cells[j];cells[j]=tmp;
+        press(s,L.n,cells[t]);
+      }
+      attempt++;
+    }while(uniform(s));
+    return s;
+  }
+
+  // Résolution exacte (algèbre sur GF(2)) : renvoie le plus petit ensemble de coups.
+  function best(k,s){
+    var N=k*k,res=null;
+    [false,true].forEach(function(target){
+      var rows=[],i,j;
+      for(i=0;i<N;i++){
+        var row=new Array(N+1).fill(0),r=Math.floor(i/k),c=i%k;
+        row[i]=1;
+        if(r>0)row[i-k]=1; if(r<k-1)row[i+k]=1; if(c>0)row[i-1]=1; if(c<k-1)row[i+1]=1;
+        row[N]=(s[i]!==target)?1:0;
+        rows.push(row);
+      }
+      var piv=[],rk=0;
+      for(var col=0;col<N&&rk<N;col++){
+        var p=-1;
+        for(i=rk;i<N;i++){if(rows[i][col]){p=i;break;}}
+        if(p<0)continue;
+        var tmp=rows[p];rows[p]=rows[rk];rows[rk]=tmp;
+        for(i=0;i<N;i++){if(i!==rk&&rows[i][col]){for(j=col;j<=N;j++)rows[i][j]^=rows[rk][j];}}
+        piv.push(col);rk++;
+      }
+      for(i=rk;i<N;i++){if(rows[i][N])return;}
+      var x0=new Array(N).fill(0),free=[];
+      piv.forEach(function(c,ri){x0[c]=rows[ri][N];});
+      for(j=0;j<N;j++){if(piv.indexOf(j)<0)free.push(j);}
+      var basis=free.map(function(f){
+        var v=new Array(N).fill(0);v[f]=1;
+        piv.forEach(function(c,ri){v[c]=rows[ri][f];});
+        return v;
+      });
+      for(var m=0;m<(1<<free.length);m++){
+        var x=x0.slice();
+        for(var b=0;b<basis.length;b++){if((m>>b)&1){for(var q=0;q<N;q++)x[q]^=basis[b][q];}}
+        var w=x.reduce(function(a,v){return a+v;},0);
+        if(!res||w<res.w)res={w:w,x:x};
+      }
+    });
+    return res;
+  }
+
+  function fmt(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+  function today(){return fmt(new Date());}
+  function yesterday(){var d=new Date();d.setDate(d.getDate()-1);return fmt(d);}
+  function hash(str){var x=2166136261;for(var i=0;i<str.length;i++){x^=str.charCodeAt(i);x=Math.imul(x,16777619);}return x>>>0;}
+  function scramble(nn,k,seed){
+    var s,attempt=0,r,cells,t,j,tmp,i;
+    do{
+      r=rng(seed+attempt*104729+13);cells=[];s=blank(nn);
+      for(i=0;i<nn*nn;i++)cells.push(i);
+      for(t=0;t<k;t++){j=t+Math.floor(r()*(cells.length-t));tmp=cells[t];cells[t]=cells[j];cells[j]=tmp;press(s,nn,cells[t]);}
+      attempt++;
+    }while(uniform(s));
+    return s;
+  }
+  function pickLocked(){
+    var by=[[],[],[]],W=[60,28,12],tot=0,k;
+    SKINS.forEach(function(s,i){if(owned.indexOf(i)<0&&RAR[i]<3)by[RAR[i]].push(i);});
+    for(k=0;k<3;k++){if(by[k].length)tot+=W[k];}
+    if(!tot)return -1;
+    var x=Math.random()*tot;
+    for(k=0;k<3;k++){
+      if(!by[k].length)continue;
+      if(x<W[k])return by[k][Math.floor(Math.random()*by[k].length)];
+      x-=W[k];
+    }
+    for(k=0;k<3;k++){if(by[k].length)return by[k][0];}
+    return -1;
+  }
+  function grantAid(tag){var x=Math.random()<0.5?"hint":"best";if(x==="hint")hints++;else bests++;return {t:x,tag:tag};}
+  function grantSkin(tag){var i=pickLocked();if(i<0)return null;owned.push(i);return {t:"skin",i:i,tag:tag};}
+
+  // ----- Défi du jour -----
+  function startDaily(){
+    stopRush();
+    var sd=hash(today());
+    mode="daily";n=4+sd%5;
+    start=scramble(n,Math.min(n*n-2,Math.round(n*1.5)+((sd>>>7)%4)),sd);
+    var b=best(n,start);idealMoves=b?b.w:0;
+    resetTimer();reset();
+  }
+  function dailyWin(secs){
+    var day=today(),first=stats.lastDaily!==day,rws=null;
+    stats.wins++;stats.moves+=moves;stats.secs+=secs;
+    var txt="Défi du jour réussi en "+moves+" coup"+(moves>1?"s":"")+" ("+secs.toFixed(1)+" s) !";
+    if(first){
+      stats.dailyStreak=stats.lastDaily===yesterday()?stats.dailyStreak+1:1;
+      stats.dailyBest=Math.max(stats.dailyBest,stats.dailyStreak);
+      stats.dailyDone++;stats.lastDaily=day;
+      rws=[Math.random()<0.3?grantSkin("📅 Défi du jour"):null];
+      if(!rws[0])rws=[grantAid("📅 Défi du jour")];
+      if(stats.dailyStreak%7===0){var bs=grantSkin("🔥 Série de "+stats.dailyStreak+" jours !");if(bs)rws.push(bs);}
+      txt+=" Série : "+stats.dailyStreak+" jour"+(stats.dailyStreak>1?"s":"")+" 🔥";
+    }else{txt+=" Récompense déjà prise aujourd’hui.";}
+    msg.textContent=txt;
+    next.textContent="Retour aux niveaux";nextPending=true;
+    save();setBtns();
+    setTimeout(function(){if(rws)showReward(rws);else showNext();},900);
+  }
+
+  // ----- Contre la montre -----
+  function stopRush(){if(rush&&rush.iv)clearInterval(rush.iv);rush=null;}
+  function updateRush(){if(!rush)return;$("rtime").textContent=Math.max(0,Math.ceil(rush.left));$("rscore").textContent=rush.score;}
+  function startRush(){
+    stopRush();mode="rush";
+    rush={left:60,score:0,on:false,ended:false,iv:null,last:0};
+    resetTimer();nextRush();
+  }
+  function nextRush(){
+    var sc=rush.score;
+    n=Math.min(6,3+Math.floor(sc/3));
+    start=scramble(n,Math.min(14,2+Math.floor(sc/2)),Date.now()+sc*977);
+    won=false;state=start.slice();moves=0;
+    next.style.display="none";nextPending=false;document.body.classList.remove("won");hideTip();
+    msg.textContent=modeMsg();setBtns();render();updateRush();
+  }
+  function rushTick(){
+    if(!rush||rush.ended)return;
+    var now=Date.now(),dt=(now-rush.last)/1000;rush.last=now;
+    rush.left-=dt;stats.secs+=dt;
+    if(rush.left<=0){rush.left=0;updateRush();rushEnd();return;}
+    updateRush();
+  }
+  function rushWin(){
+    if(!rush||rush.ended)return;
+    won=true;rush.score++;rush.left+=4;stats.moves+=moves;updateRush();
+    setTimeout(function(){if(mode==="rush"&&rush&&!rush.ended)nextRush();},450);
+  }
+  function rushEnd(){
+    if(!rush||rush.ended)return;
+    rush.ended=true;clearInterval(rush.iv);won=true;
+    var sc=rush.score,newBest=sc>stats.rushBest,td=today(),note="";
+    if(newBest)stats.rushBest=sc;
+    stats.wins+=sc;
+    if(stats.rushDay!==td&&sc>=3){
+      stats.rushDay=td;
+      var list=[grantAid("⏱️ Contre la montre")];
+      if(sc>=8)list.push(grantAid("⏱️ Contre la montre"));
+      if(sc>=15){var sk=grantSkin("⏱️ Contre la montre");if(sk)list.push(sk);}
+      note=list.map(function(x){return x.t==="skin"?"🎁 Skin : "+SKINS[x.i][0]+" ("+RARN[RAR[x.i]]+")":"🎁 +1 "+(x.t==="hint"?"indice":"meilleur coup");}).join("<br>");
+    }else if(stats.rushDay===td){note="Récompense du jour déjà prise.";}
+    else{note="Fais au moins 3 grilles pour gagner la récompense du jour.";}
+    save();setBtns();
+    var h='<div style="font-size:1.5rem;font-weight:800">⏱️ Temps écoulé !</div><p style="font-size:1.3rem">Score : <b>'+sc+'</b> grille'+(sc>1?"s":"")+'</p><p>Record : <b>'+stats.rushBest+'</b>'+(newBest&&sc>0?" 🏅 Nouveau record !":"")+'</p><p>'+note+'</p><div class="row"><button class="b" id="reagain">Rejouer</button><button class="b alt" id="reback">Retour aux niveaux</button></div>';
+    $("rebox").innerHTML=h;$("rushend").style.display="flex";
+    $("reagain").onclick=function(){$("rushend").style.display="none";startRush();};
+    $("reback").onclick=function(){$("rushend").style.display="none";loadLevel(Math.min(unlocked,LEVELS.length-1));};
+  }
+  function modeMsg(){
+    if(mode==="tuto")return TUTO[tstep];
+    if(mode==="daily")return "📅 Défi du jour ("+n+"×"+n+") : mets toutes les cases de la même couleur. "+(stats.lastDaily===today()?"Récompense déjà prise aujourd’hui.":"Récompense la première fois !");
+    if(mode==="rush")return rush&&rush.score?"⏱️ Continue ! Chaque grille réussie ajoute 4 s.":"⏱️ Résous un maximum de grilles en 60 s. Le chrono démarre à ton premier coup. +4 s par grille réussie !";
+    return "Niveau "+(lvl+1)+" : mets toutes les cases de la même couleur. Skin offert si moins de "+limit()+" s ou coups idéal.";
+  }
+
+  // ----- Stats -----
+  function fmtT(s){s=Math.round(s);var hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;return (hh?hh+" h ":"")+(hh||mm?mm+" min ":"")+ss+" s";}
+  function openStats(){
+    var stars=0,k,cnt=[0,0,0,0],tot=[0,0,0,0];
+    for(k in recs)stars+=recs[k][0];
+    SKINS.forEach(function(s,i){tot[RAR[i]]++;if(owned.indexOf(i)>=0)cnt[RAR[i]]++;});
+    var sn=(stats.lastDaily===today()||stats.lastDaily===yesterday())?stats.dailyStreak:0;
+    function row(a,b){return '<div class="srow"><span>'+a+'</span><b>'+b+'</b></div>';}
+    var h='<div style="font-size:1.5rem;font-weight:800;margin-bottom:8px">📊 Tes stats</div>'+
+      row("Niveaux terminés",done+" / "+LEVELS.length)+
+      row("Étoiles ⭐",stars+" / "+LEVELS.length*3)+
+      row("Grilles résolues",stats.wins)+
+      row("Coups joués",stats.moves)+
+      row("Temps de jeu",fmtT(stats.secs))+
+      row("Skins",owned.length+" / "+SKINS.length)+
+      row("• Communs",cnt[0]+" / "+tot[0])+
+      row("• Rares",cnt[1]+" / "+tot[1])+
+      row("• Épiques",cnt[2]+" / "+tot[2])+
+      row("• Légendaires",cnt[3]+" / "+tot[3])+
+      row("⏱️ Record contre la montre",stats.rushBest+" grille"+(stats.rushBest>1?"s":""))+
+      row("📅 Défis du jour réussis",stats.dailyDone)+
+      row("Série en cours",sn+" jour"+(sn>1?"s":"")+" 🔥")+
+      row("Meilleure série",stats.dailyBest+" jour"+(stats.dailyBest>1?"s":""))+
+      '<div style="margin-top:12px;text-align:center"><button class="b alt" id="stclose">Fermer</button></div>';
+    $("stbox").innerHTML=h;$("stats").style.display="flex";
+    $("stclose").onclick=function(){$("stats").style.display="none";};
+  }
+  function hideTip(){tip.style.display="none";}
+  function render(hl){
+    $("moves").textContent=moves;
+    $("tlim").textContent=limit();$("timebox").style.visibility=mode==="tuto"?"hidden":"visible";
+    $("rushbox").style.display=mode==="rush"?"inline":"none";
+    $("timebox").style.display=mode==="rush"?"none":"";
+    $("recbox").style.display=mode==="game"?"":"none";
+    var rcd=recs[lvl];$("rec").textContent=(mode==="game"&&rcd)?rcd[1].toFixed(1)+" s":"—";
+    msg.className="msg"+(mode==="tuto"?" tuto":"");
+    $("lvbtn").textContent=mode==="tuto"?"Tuto":mode==="daily"?"📅 Défi":mode==="rush"?"⏱️ Rush":"Niveau "+(lvl+1);
+    var js=jumpSet,jo=jumpOrigin;jumpSet=null;
+    var RM=window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    if(grid.children.length!==state.length){
+      grid.innerHTML="";
+      grid.style.gridTemplateColumns="repeat("+n+",1fr)";
+      grid.style.gridTemplateRows="repeat("+n+",1fr)";
+      grid.style.gap=(n>=8?4:8)+"px";
+    }
+    state.forEach(function(v,i){
+      var b=grid.children[i];
+      if(!b){
+        b=document.createElement("button");
+        b.addEventListener("click",function(){click(i);});
+        b.addEventListener("animationend",function(e){
+          var a=e.animationName;
+          if(a==="hop")b.classList.remove("jump");
+          else if(a.indexOf("sw")===0)b.classList.remove("sweep","u","d","l","r");
+        });
+        grid.appendChild(b);
+      }
+      var h=(mode==="tuto"&&tstep<2&&i===4)||i===hl;
+      var aff=!RM&&js&&js.indexOf(i)>=0;
+      var keep="";
+      if(!aff){["jump","sweep","u","d","l","r"].forEach(function(c){if(b.classList.contains(c))keep+=" "+c;});}
+      b.className="cell"+(v?" on":"")+(h?" hl":"")+keep;
+      if(aff){
+        b.style.setProperty("--from",v?"var(--dark)":"var(--light)");
+        b.style.setProperty("--to",v?"var(--light)":"var(--dark)");
+        var d=i-jo,cls=i===jo?"jump":"sweep "+(d===-n?"u":d===n?"d":d===-1?"l":"r");
+        b.style.setProperty("--d",i===jo?"0s":"0.12s");
+        void b.offsetWidth;
+        cls.split(" ").forEach(function(c){b.classList.add(c);});
+      }
+      b.setAttribute("aria-label","Case "+(Math.floor(i/n)+1)+","+(i%n+1)+(v?" claire":" foncée"));
+    });
+  }
+  function setBtns(){
+    var t=mode==="tuto";
+    $("hint").textContent="Indice"+(t?"":" ("+hints+")");
+    $("bestbtn").textContent="Meilleur coup"+(t?"":" ("+bests+")");
+    var ru=mode==="rush";$("bestbtn").disabled=won||ru||(!t&&bests<=0);
+    $("hint").disabled=ru||(!t&&hints<=0);
+  }
+  function loadLevel(idx){
+    stopRush();mode="game";lvl=idx;n=LEVELS[idx].n;start=makeLevel(idx);resetTimer();
+    var b=best(n,start);idealMoves=b?b.w:0;
+    reset();
+  }
+  function reset(){
+    if(won)resetTimer();
+    state=start.slice();moves=0;won=false;next.style.display="none";next.classList.remove("rise");nextPending=false;document.body.classList.remove("won");hideTip();
+    msg.textContent=modeMsg();
+    setBtns();render();
+  }
+  function startTuto(){
+    stopRush();mode="tuto";tstep=0;n=3;start=blank(3);hideTip();resetTimer();
+    state=start.slice();moves=0;won=false;next.style.display="none";next.classList.remove("rise");nextPending=false;document.body.classList.remove("won");
+    msg.textContent=TUTO[0];setBtns();render();
+  }
+  function play(i){
+    if(mode==="rush"&&rush&&!rush.on&&!rush.ended){rush.on=true;rush.last=Date.now();rush.iv=setInterval(rushTick,100);}
+    if((mode==="game"||mode==="daily")&&tStart===null){tStart=Date.now();tTimer=setInterval(function(){$("time").textContent=((Date.now()-tStart)/1000).toFixed(1);},100);}
+    jumpSet=affected(n,i);jumpOrigin=i;press(state,n,i);moves++;
+    if(uniform(state)){win();}
+    render();
+  }
+  function win(){
+    if(mode==="rush"){rushWin();return;}
+    won=true;setBtns();document.body.classList.add("won");
+    var secs=tStart===null?0:(Date.now()-tStart)/1000;stopTimer();$("time").textContent=secs.toFixed(1);
+    if(mode==="tuto"){
+      markSeen();
+      msg.textContent="Bien joué ! Encore quelques infos à connaître.";
+      setTimeout(showRules,1000);
+      return;
+    }
+    if(mode==="daily"){dailyWin(secs);return;}
+    var txt="Bravo ! Résolu en "+moves+" coup"+(moves>1?"s":"")+" (idéal : "+idealMoves+") en "+secs.toFixed(1)+" s.";
+    if(lvl+1<LEVELS.length){
+      if(lvl+1>unlocked){unlocked=lvl+1;save();}
+      next.textContent="Niveau suivant";nextPending=true;
+    }else{txt+=" Tu as fini tous les niveaux !";}
+    var tOK0=secs<limit(),mOK0=moves<=idealMoves,stars=1+(tOK0?1:0)+(mOK0?1:0);
+    var rc0=recs[lvl],newRec=!!rc0&&secs<rc0[1];
+    recs[lvl]=rc0?[Math.max(rc0[0],stars),Math.min(rc0[1],secs),Math.min(rc0[2],moves)]:[stars,secs,moves];
+    stats.wins++;stats.moves+=moves;stats.secs+=secs;
+    txt+=" "+"⭐".repeat(stars)+(newRec?" 🏅 Record de temps !":"");
+    save();
+    msg.textContent=txt;
+    var big=[10,50,100,200,250].indexOf(lvl+1)>=0;
+    if(big)fireworks(String(lvl+1));
+    var rw=rewardCheck(secs);
+    setTimeout(function(){if(rw)showReward(rw);else showNext();},big?5400:900);
+  }
+  var nextPending=false;
+  function showNext(){
+    if(!nextPending)return;nextPending=false;
+    next.style.display="inline-block";next.classList.remove("rise");void next.offsetWidth;next.classList.add("rise");
+  }
+  var tStart=null,tTimer=null;
+  function limit(){return n<=4?3:n===5?5:n<=7?10:n<=9?15:20;}
+  function stopTimer(){if(tTimer){clearInterval(tTimer);tTimer=null;}}
+  function resetTimer(){stopTimer();tStart=null;$("time").textContent="0.0";}
+  function rewardCheck(secs){
+    var first=lvl>=done;
+    if(!first){return null;}
+    done=lvl+1;streak++;
+    var bonus=[],LG={100:62,200:63,250:64}[lvl+1];
+    if(LG!==undefined&&owned.indexOf(LG)<0){owned.push(LG);bonus.push({t:"skin",i:LG,tag:"🏆 Niveau "+(lvl+1)+" franchi !"});}
+    var rws=[],gotSkin=false;
+    function giveAid(src){
+      var x=Math.random()<0.5?"hint":"best";
+      if(x==="hint")hints++;else bests++;
+      rws.push({t:x,src:src});
+    }
+    function giveSkin(src){
+      var i=pickLocked();if(i<0)return false;
+      owned.push(i);rws.push({t:"skin",i:i,src:src});gotSkin=true;return true;
+    }
+    var tOK=secs<limit(),mOK=moves<=idealMoves;
+    if(tOK||mOK){
+      var why=tOK&&mOK?"temps et nombre de coups idéal":tOK?"moins de "+limit()+" s":"nombre de coups idéal";
+      if(!giveSkin(why))giveAid(why);
+    }
+    var r=Math.random();
+    if(streak>=5&&!rws.length&&r>=0.7)r=Math.random()*0.7;
+    if(rws.length){/* skin d’objectif : aucune autre récompense */}
+    else if(r<0.4){giveAid("");}
+    else if(r<0.7&&!gotSkin){if(!giveSkin(""))giveAid("");}
+    rws=bonus.concat(rws);if(rws.length)streak=0;
+    save();setBtns();
+    return rws.length?rws:null;
+  }
+  function showReward(list){
+    var h='<div style="font-size:1.5rem;font-weight:800;margin-bottom:6px">🎁 Récompense !</div>',skin=null;
+    list.forEach(function(rw){
+      h+=rw.tag?'<div class="tag">'+rw.tag+'</div>':rw.src?'<div class="tag">🏆 Objectif atteint : '+rw.src+'</div>':'<div class="tag">🎲 Récompense de fin de niveau</div>';
+      if(rw.t==="skin"){
+        if(rw.tag||!skin)skin=rw;var s=SKINS[rw.i];
+        h+='<div class="sw big'+(RAR[rw.i]===3?' leg':'')+'" style="--a:'+s[1]+';--c:'+s[2]+'"></div><p>Nouveau skin : <b>'+s[0]+'</b> <span style="color:'+rcol(rw.i)+'">'+RARN[RAR[rw.i]]+'</span></p>';
+      }else{
+        h+='<p style="font-size:1.2rem">+1 '+(rw.t==="hint"?"indice":"meilleur coup")+'</p>';
+      }
+    });
+    h+=skin?'<div class="row"><button class="b" id="rwa">Équiper</button><button class="b alt" id="rwb">Plus tard</button></div>':'<button class="b" id="rwb">Super !</button>';
+    $("rwbox").innerHTML=h;$("reward").style.display="flex";
+    $("rwb").onclick=function(){$("reward").style.display="none";showNext();};
+    if($("rwa"))$("rwa").onclick=function(){cur=skin.i;applySkin(cur);save();$("reward").style.display="none";showNext();};
+  }
+  function fireworks(num){
+    var RM=window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    if(RM)return;
+    var W=window.innerWidth,H=window.innerHeight,dpr=window.devicePixelRatio||1;
+    var fs=Math.min(H*.3,W*.9/(num.length*.62)),cx=W/2,cy=H*.42;
+    var off=document.createElement("canvas");off.width=W;off.height=H;
+    var oc=off.getContext("2d");
+    oc.font="900 "+Math.round(fs)+"px 'Trebuchet MS',system-ui,sans-serif";
+    oc.textAlign="center";oc.textBaseline="middle";oc.fillStyle="#000";oc.fillText(num,cx,cy);
+    var data=oc.getImageData(0,0,W,H).data,step=Math.max(4,Math.round(fs/28)),pts=[],x,y;
+    for(y=0;y<H;y+=step){for(x=0;x<W;x+=step){if(data[(y*W+x)*4+3]>128)pts.push([x,y]);}}
+    if(!pts.length)return;
+    var B=7,groups=[],g;
+    for(g=0;g<B;g++)groups.push([]);
+    pts.sort(function(){return Math.random()-.5;});
+    pts.forEach(function(p,i){groups[i%B].push(p);});
+    var cv=document.createElement("canvas");
+    cv.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;z-index:30;pointer-events:none";
+    document.body.appendChild(cv);
+    cv.width=W*dpr;cv.height=H*dpr;
+    var ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
+    var s=SKINS[cur],cols=[s[1],"#ffd86b","#ff8fa0","#8fd0ff","#c7a6ff","#9ee6a8","#ffffff"];
+    var rockets=[],parts=[],r=Math.max(2.2,Math.min(4.2,step*.38)),i;
+    for(i=0;i<B;i++){rockets.push({t:i*260,x:W*(.15+.7*Math.random()),by:H*(.1+.28*Math.random()),c:cols[i%cols.length],g:groups[i],fly:650,b:false});}
+    var DUR=5200,TF=4000,t0=performance.now(),last=t0,nextD=900,freed=false;
+    function frame(now){
+      var dt=Math.min(.05,(now-last)/1000);last=now;
+      var el=now-t0;
+      ctx.clearRect(0,0,W,H);
+      var ta=Math.max(0,Math.min(1,el/400)*Math.min(1,(DUR-el)/700));
+      ctx.globalAlpha=1;ctx.fillStyle="rgba(3,26,31,"+(.62*ta)+")";ctx.fillRect(0,0,W,H);
+      rockets.forEach(function(k){
+        if(k.b||el<k.t)return;
+        var f=(el-k.t)/k.fly;
+        if(f>=1){
+          k.b=true;
+          k.g.forEach(function(p){
+            var a=Math.random()*6.283,sp=90+Math.random()*180;
+            parts.push({x:k.x,y:k.by,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,tx:p[0],ty:p[1],c:k.c,born:el,free:false,life:1,seed:Math.random()*6});
+          });
+          return;
+        }
+        var e=1-(1-f)*(1-f),yy=H+(k.by-H)*e;
+        ctx.globalAlpha=1;ctx.fillStyle=k.c;ctx.fillRect(k.x-2,yy,4,14);
+      });
+      if(el>=nextD&&el<3800){
+        nextD+=520;
+        var bx=W*(.1+.8*Math.random()),by=H*(.08+.55*Math.random()),c=cols[Math.floor(Math.random()*cols.length)];
+        for(var q=0;q<35;q++){var a2=Math.random()*6.283,sp2=60+Math.random()*170;parts.push({x:bx,y:by,vx:Math.cos(a2)*sp2,vy:Math.sin(a2)*sp2,c:c,life:1,deco:true,free:true});}
+      }
+      if(!freed&&el>=TF){
+        freed=true;
+        parts.forEach(function(p){if(!p.free){p.free=true;p.vx=(Math.random()-.5)*70;p.vy=-Math.random()*60;}});
+      }
+      parts=parts.filter(function(p){
+        if(p.free){
+          p.vy+=190*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt*(p.deco?.75:.9);
+          if(p.life<=0)return false;
+          ctx.globalAlpha=Math.max(0,p.life);
+        }else{
+          var age=(el-p.born)/1000;
+          if(age<.35){var d=Math.pow(.03,dt);p.vx*=d;p.vy*=d;p.x+=p.vx*dt;p.y+=p.vy*dt;}
+          else{var kk=1-Math.exp(-dt*5.5);p.x+=(p.tx-p.x)*kk;p.y+=(p.ty-p.y)*kk;}
+          ctx.globalAlpha=age<.35?1:.78+.22*Math.sin(el/110+p.seed);
+        }
+        ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.deco?2.4:r,0,6.283);ctx.fill();
+        return true;
+      });
+      ctx.globalAlpha=1;
+      if(el<DUR)requestAnimationFrame(frame);else cv.remove();
+    }
+    requestAnimationFrame(frame);
+  }
+  var RULES=[
+    ["⏱️ Le chrono","Il démarre à ton premier coup. Objectif : moins de 3 secondes en 3×3 et 4×4, moins de 5 secondes en 5×5, et moins de 10 secondes en 6×6 et 7×7, 15 secondes en 8×8 et 9×9, 20 secondes en 10×10. « Recommencer » ne remet pas le chrono à zéro !"],
+    ["🎁 Skin garanti","Si tu finis un niveau sous le temps objectif, ou avec le nombre de coups idéal, tu gagnes un skin d’office. Un seul skin par niveau, même si tu réussis les deux, et aucune autre récompense en plus."],
+    ["🎲 Récompenses","À chaque niveau fini pour la première fois : 4 chances sur 10 de gagner un indice ou un meilleur coup, 3 sur 10 un skin, 3 sur 10 rien. Après 5 niveaux sans rien, tu gagnes forcément quelque chose."],
+    ["🛟 Tes aides","Tu pars avec 3 indices et 3 meilleurs coups, affichés sur les boutons. L’indice donne un conseil, le meilleur coup joue la meilleure case pour toi. Le bouton Skins change les couleurs."]
+  ];
+  RULES.push(
+    ["⭐ Étoiles et records","1 étoile pour finir un niveau, 2 si tu atteins l’objectif de temps ou le nombre de coups idéal, 3 si tu réussis les deux. Ton meilleur temps est gardé comme record."],
+    ["📅 Défi du jour","Une nouvelle grille chaque jour, la même pour tout le monde. Tu gagnes une récompense la première fois que tu la réussis, et un skin bonus tous les 7 jours de série."],
+    ["⏱️ Contre la montre","60 secondes pour résoudre un maximum de grilles, de plus en plus grandes. Chaque grille réussie ajoute 4 secondes. Une récompense par jour, plus grosse si tu fais un bon score."],
+    ["💎 Raretés","Les skins sont Communs, Rares, Épiques ou Légendaires. Les légendaires sont animés et se gagnent en franchissant les niveaux 100, 200 et 250."]
+  );
+  var rp=0;
+  function drawRules(){
+    var r=RULES[rp];
+    $("rtitle").textContent=r[0];$("rtext").textContent=r[1];
+    $("rdots").textContent=(rp+1)+" / "+RULES.length;
+    $("rnext").textContent=rp<RULES.length-1?"Suivant":"C’est parti !";
+  }
+  function showRules(){rp=0;drawRules();$("rules").style.display="flex";}
+  $("rnext").addEventListener("click",function(){
+    if(rp<RULES.length-1){rp++;drawRules();}
+    else{$("rules").style.display="none";loadLevel(Math.min(unlocked,LEVELS.length-1));}
+  });
+  function openSkins(){
+    var g=$("skgrid");g.innerHTML="";
+    $("skcount").textContent=owned.length+" / "+SKINS.length;
+    $("skname").textContent=SKINS[cur][0]+" · "+RARN[RAR[cur]];
+    SKINS.forEach(function(s,i){
+      var b=document.createElement("button"),own=owned.indexOf(i)>=0;
+      b.className="sw"+(own?"":" lock")+(i===cur?" cur":"")+(own&&RAR[i]===3?" leg":"");
+      b.style.borderColor=i===cur?"#ffb347":RARC[RAR[i]];
+      if(own){b.style.setProperty("--a",s[1]);b.style.setProperty("--c",s[2]);b.setAttribute("aria-label",s[0]);}
+      else{b.textContent="🔒";b.setAttribute("aria-label","Skin verrouillé");}
+      b.addEventListener("click",function(){
+        if(!own){$("skname").textContent="Verrouillé · "+RARN[RAR[i]]+(RAR[i]===3?" : à gagner en franchissant le niveau 100, 200 ou 250.":" : gagne-le en jouant.");return;}
+        cur=i;applySkin(i);save();openSkins();
+      });
+      g.appendChild(b);
+    });
+  }
+  $("skbtn").addEventListener("click",function(){openSkins();$("skins").style.display="flex";});
+  $("skclose").addEventListener("click",function(){$("skins").style.display="none";});
+  function click(i){
+    if(won)return;
+    if(mode==="tuto"&&tstep<2){
+      if(i!==4)return;
+      jumpSet=affected(3,4);jumpOrigin=4;press(state,3,4);tstep++;
+      if(tstep===2){jumpSet=null;state=blank(3);press(state,3,0);start=state.slice();}
+      msg.textContent=TUTO[tstep];render();return;
+    }
+    play(i);
+  }
+
+  next.addEventListener("click",function(){
+    if(mode==="tuto"){loadLevel(0);}else if(mode==="daily"){loadLevel(Math.min(unlocked,LEVELS.length-1));}else{loadLevel(lvl+1);}
+  });
+  $("reset").addEventListener("click",function(){if(mode==="tuto"&&tstep<2){startTuto();}else{reset();}});
+  $("tutobtn").addEventListener("click",startTuto);
+  $("hint").addEventListener("click",function(){
+    if(mode!=="tuto"){if(hints<=0)return;hints--;save();setBtns();}
+    tip.textContent="Indice : "+TIPS[tipI%TIPS.length];tip.style.display="block";tipI++;
+  });
+  $("bestbtn").addEventListener("click",function(){
+    if(won)return;
+    if(mode==="tuto"&&tstep<2){msg.textContent="Touche d’abord la case du milieu, marquée en orange.";return;}
+    var b=best(n,state);
+    if(!b||b.w===0)return;
+    if(mode!=="tuto"){if(bests<=0)return;bests--;save();setBtns();}
+    var i=b.x.indexOf(1);
+    render(i);
+    setTimeout(function(){if(!won)play(i);},500);
+  });
+
+  $("lvbtn").addEventListener("click",function(){
+    var box=$("lv");box.innerHTML="";
+    LEVELS.forEach(function(L,i){
+      var b=document.createElement("button");
+      b.innerHTML=(i+1)+'<small style="display:block;font-size:.55rem;line-height:1;color:#ffd86b">'+(recs[i]?"★".repeat(recs[i][0])+"☆".repeat(3-recs[i][0]):"&nbsp;")+"</small>";b.disabled=i>unlocked;
+      if(mode==="game"&&i===lvl)b.className="cur";
+      b.addEventListener("click",function(){$("picker").style.display="none";loadLevel(i);});
+      box.appendChild(b);
+    });
+    $("picker").style.display="flex";
+  });
+  $("close").addEventListener("click",function(){$("picker").style.display="none";});
+
+  $("dailybtn").addEventListener("click",startDaily);
+  $("rushbtn").addEventListener("click",startRush);
+  $("statsbtn").addEventListener("click",openStats);
+  if(seen()){loadLevel(Math.min(unlocked,LEVELS.length-1));}else{startTuto();}
+})();
+</script>
+</body>
+</html>
